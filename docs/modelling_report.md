@@ -79,3 +79,15 @@ The grid search tries every combination of its grid (3 x 3 x 3 = 27), while the 
 ## 6. Model versions
 - model_v1.pkl: untuned logistic regression (best untuned CV ROC AUC, 0.7636).
 - model_v2.pkl: tuned XGBoost champion (CV ROC AUC 0.7763).
+
+## 7. Decision threshold with a cost
+Champion: tuned XGBoost (model_v2). Cost model: each false positive costs INR 15 (a proactive check on an order that would not have been refunded); each false negative costs INR 120 (a refund that was not prevented). Test set: 800 orders, 85 refunds.
+
+| threshold | TN | FP | FN | TP | precision | recall | F1 | total cost (INR) |
+|--:|--:|--:|--:|--:|--:|--:|--:|--:|
+| 0.2 | 651 | 64 | 46 | 39 | 0.3786 | 0.4588 | 0.4149 | 6480 |
+| 0.3 | 697 | 18 | 59 | 26 | 0.5909 | 0.3059 | 0.4031 | 7350 |
+| 0.4 | 711 | 4 | 64 | 21 | 0.8400 | 0.2471 | 0.3818 | 7740 |
+| 0.5 | 714 | 1 | 68 | 17 | 0.9444 | 0.2000 | 0.3301 | 8175 |
+
+**Chosen RISK_THRESHOLD = 0.2** (cheapest, INR 6,480). A missed refund costs 8 times a wasted check, so a low cut-off pays off. Limitation: this decision was made on the test set, which is the one allowed exception in this project, so the cost figures are slightly optimistic. Only the four thresholds required by the brief were tested; a value below 0.2 was not checked.
