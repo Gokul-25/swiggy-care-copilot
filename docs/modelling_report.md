@@ -60,3 +60,22 @@ Random Forest out-of-bag score: 0.9041.
 - XGBoost: 0.9533 vs 0.7396, a gap of 0.214. This is also overfitting.
 
 At the default 0.5 threshold all three models catch only about 19 to 21 percent of refunds (low recall); the decision threshold is tuned later.
+
+## 5. Hyperparameter tuning
+Scoring metric: **ROC AUC**, with 5-fold stratified cross-validation on the training part only. ROC AUC does not depend on a cut-off and is not fooled by the 89 percent "no refund" majority, unlike accuracy. Precision and recall change with the threshold, so they are not used to choose hyperparameters.
+
+| search | combinations evaluated | total fits (x5 folds) | best CV ROC AUC | test precision | test recall | test F1 | test ROC AUC |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| Random Forest (GridSearchCV) | 27 | 135 | 0.7650 | 1.0000 | 0.1765 | 0.3000 | 0.7799 |
+| XGBoost (RandomizedSearchCV, n_iter=20) | 20 | 100 | 0.7763 | 0.9444 | 0.2000 | 0.3301 | 0.7897 |
+
+The grid search tries every combination of its grid (3 x 3 x 3 = 27), while the randomized search tries only a fixed 20 random combinations out of a much larger space (3 x 4 x 4 x 3 x 3 x 3 = 1,296).
+
+- Random Forest best_params_: max_depth=5, min_samples_leaf=10, n_estimators=300
+- XGBoost best_params_: subsample=1.0, n_estimators=200, min_child_weight=5, max_depth=2, learning_rate=0.03, colsample_bytree=1.0
+
+**Champion: XGBoost (tuned)**, chosen by its higher cross-validated score (0.7763 vs 0.7650), not by its test score. Tuning removed most of the overfitting seen earlier (shallow trees: depth 2, low learning rate).
+
+## 6. Model versions
+- model_v1.pkl: untuned logistic regression (best untuned CV ROC AUC, 0.7636).
+- model_v2.pkl: tuned XGBoost champion (CV ROC AUC 0.7763).
