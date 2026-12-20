@@ -59,5 +59,12 @@ Python 3.14.5, NumPy 2.5.5, pandas 3.1.2, scikit-learn 1.10.0.
 - **customer_age:** missing values filled with the **median**. It keeps the typical age and cannot create impossible values, and age is only a weak signal here.
 - **Outliers:** order_value_inr outliers are flagged in a new boolean column is_high_value_order using the 1.5 x IQR rule, not deleted. The IQR rule flags 410 orders (about 10 percent), far more than the 8 injected extreme values, so many flagged orders are genuine large orders from high-spending customers. Deleting them would throw away real customers and bias the refund model against big orders. A flag keeps the information and lets the model decide.
 
+## Feature engineering choices (build_features)
+- **distance_band edges:** manually chosen bins (0, 2], (2, 4], (4, 6], (6, 10], (10, 15] with labels 0-2km, 2-4km, 4-6km, 6-10km, 10km+. They cover the full range of delivery_distance_km (0.4 to 14), and every row lands in a band (0 missing).
+- **membership_level_code:** explicit mapping Basic = 0, Silver = 1, Gold = 2. An alphabetical integer encoding would give Basic = 0, Gold = 1, Silver = 2, which puts Gold below Silver. A model would then treat Silver as the highest membership level, which is the wrong order.
+- **One-hot columns:** city_tier, cuisine_category, payment_mode and weather are nominal (no natural order), so each category gets its own 0/1 column.
+- **No scaling in build_features:** scaling uses statistics (mean, standard deviation) of the data. If we scaled the full table here, information from the test rows would leak into the training data. Scaling is done later inside modelling, fitted on the training part only, which keeps the test set honest.
+- **Known simplification:** the cleaning statistics in Part A (the median fills and the IQR fences) and the segmentation in Part B are computed on all rows, not only the training rows. This is a small leak that we accept by design in this project.
+
 ## Result
 clean_orders returns 4,000 rows, 0 missing values, unique order_id, and 22 columns (21 original plus is_high_value_order). Saved to data/processed/orders_clean.csv.
