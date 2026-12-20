@@ -91,3 +91,47 @@ Champion: tuned XGBoost (model_v2). Cost model: each false positive costs INR 15
 | 0.5 | 714 | 1 | 68 | 17 | 0.9444 | 0.2000 | 0.3301 | 8175 |
 
 **Chosen RISK_THRESHOLD = 0.2** (cheapest, INR 6,480). A missed refund costs 8 times a wasted check, so a low cut-off pays off. Limitation: this decision was made on the test set, which is the one allowed exception in this project, so the cost figures are slightly optimistic. Only the four thresholds required by the brief were tested; a value below 0.2 was not checked.
+
+## 8. Regularization: L1 vs L2
+Logistic regression on standardised features, solver `saga` (it supports both penalties; the default lbfgs cannot do L1), same strength C = 0.1. L2 is `l1_ratio=0`, L1 is `l1_ratio=1`.
+
+| penalty | total coefficients | exactly zero |
+|:--|--:|--:|
+| L2 | 36 | 0 |
+| L1 | 36 | 24 |
+
+L1 kept 12 features: order_hour, items_count, actual_delivery_min, restaurant_rating, orders_last_90d, avg_order_value_inr, delay_min, and the dummies cuisine_category_Biryani, Chinese, Desserts, Fast Food and payment_mode_UPI.
+L1 removed 24 features: order_value_inr, delivery_distance_km, promised_eta_min, customer_age, customer_tenure_days, is_high_value_order, order_month, order_dayofweek, is_weekend, delay_ratio, value_per_item, membership_level_code, city_tier_Metro, city_tier_Tier-2, cuisine_category_North Indian, cuisine_category_South Indian, payment_mode_Card, payment_mode_Cash on Delivery, payment_mode_Wallet, weather_Clear, weather_Rain, segment_0, segment_1, segment_2.
+
+## 9. Feature importance (random forest with the tuned settings)
+Random Forest out-of-bag score: 0.9044. Permutation importance is measured on the test set with scoring="roc_auc" (drop in AUC when the column is shuffled; for reporting only, nothing was chosen from it).
+
+| feature | impurity importance | permutation importance (AUC drop) |
+|:--|--:|--:|
+| delay_min | 0.2659 | 0.0344 |
+| delay_ratio | 0.2361 | 0.0435 |
+| actual_delivery_min | 0.2036 | 0.0164 |
+| restaurant_rating | 0.0440 | 0.0209 |
+| order_hour | 0.0327 | -0.0050 |
+| delivery_distance_km | 0.0297 | -0.0016 |
+| value_per_item | 0.0236 | 0.0007 |
+| promised_eta_min | 0.0214 | -0.0025 |
+| order_value_inr | 0.0181 | -0.0013 |
+| customer_tenure_days | 0.0174 | 0.0015 |
+
+The top features make business sense: late deliveries (delay_min, delay_ratio, actual_delivery_min) and poor restaurant ratings are the classic reasons a customer asks for a refund. Permutation importance shows that only delay_min, delay_ratio, actual_delivery_min and restaurant_rating carry real signal (AUC drops of 0.016 to 0.044). The other six (order_hour, delivery_distance_km, value_per_item, promised_eta_min, order_value_inr, customer_tenure_days) have a permutation importance between -0.005 and +0.0015, which is indistinguishable from zero, so they ranked high on impurity only because trees can split on many values of numeric columns.
+
+## 10. Fairness check (Metro vs Tier-2)
+Champion (tuned XGBoost) at RISK_THRESHOLD = 0.2 on the test set.
+
+| group | test orders | positives | share predicted risky | recall | precision |
+|:--|--:|--:|--:|--:|--:|
+| Metro | 634 | 67 | 0.1120 | 0.4478 | 0.4225 |
+| Tier-2 | 166 | 18 | 0.1928 | 0.5000 | 0.2812 |
+
+Absolute gaps: share predicted risky 0.0808, recall 0.0522, precision 0.1413.
+- **Demographic parity (0.0808):** acceptable. Tier-2 orders really are riskier here (higher refund rate and longer delays in the data), so flagging more of them is not unfair by itself.
+- **Recall gap (0.0522):** acceptable. The model finds refunds about equally well in both groups.
+- **Precision gap (0.1413):** not fully acceptable. Tier-2 customers get more unnecessary checks (precision 0.28 vs 0.42).
+- **Mitigation to try:** a separate decision threshold for each group, chosen on training data, so the false-alarm rate is closer to equal.
+- **Caveat:** Tier-2 has only 18 positive test orders, so these gaps are indicative only.
