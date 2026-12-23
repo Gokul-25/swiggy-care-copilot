@@ -1,0 +1,52 @@
+# Text Report (Part C)
+
+## 1. Text cleaning
+`clean_text` lowercases, removes order references, web addresses, mentions and hashtags with regular expressions, removes punctuation and digits, and tokenises. `preprocess` adds stop-word removal (scikit-learn's English list) and Porter stemming (NLTK). Check on all 900 tickets: 0 cleaned texts still contain a web address, mention, hashtag, order reference, digit or punctuation.
+
+| original | clean_text | preprocess |
+|:--|:--|:--|
+| I was promised a refund but nothing has come back to my account, very disappointed!!! | i was promised a refund but nothing has come back to my account very disappointed | promis refund come account disappoint |
+| GOT PANEER INSTEAD OF CHICKEN, WRONG ITEM DELIVERED, THIS IS URGENT | got paneer instead of chicken wrong item delivered this is urgent | got paneer instead chicken wrong item deliv urgent |
+| CARD WAS CHARGED AND THE APP SAYS PAYMENT PENDING, THIS IS URGENT | card was charged and the app says payment pending this is urgent | card charg app say payment pend urgent |
+| incomplete order delivered, the raita is absent https://help.example.com/t/6474 | incomplete order delivered the raita is absent | incomplet order deliv raita absent |
+| order delayed by almost an hour, nobody is updating me, thanks | order delayed by almost an hour nobody is updating me thanks | order delay hour updat thank |
+
+### Stemming versus lemmatization
+| word | stem (Porter, chosen) | lemma (WordNet) |
+|:--|:--|:--|
+| received | receiv | received |
+| delivery | deliveri | delivery |
+| resolve | resolv | resolve |
+
+**Chosen: Porter stemming.** For care routing, the exact spelling of a word does not matter, only that its variants land on one feature: delayed, delaying and delay all become delay, and refunded and refunds become refund, so the classifier sees one stronger signal instead of several weak ones. Stems are not real words (deliveri), but the classifier never shows them to a person. The WordNet lemmatizer left delayed and received unchanged here because it treats each word as a noun unless told otherwise. A limitation of stemming: delivery (deliveri) and delivered (deliv) stay separate features.
+
+## 2. Bag of Words and TF-IDF
+Both matrices are built over the 900 preprocessed tickets.
+
+| matrix | vocabulary size | shape | zero cells (%) |
+|:--|--:|:--|--:|
+| Bag of Words | 170 | (900, 170) | 96.13 |
+| TF-IDF | 170 | (900, 170) | 96.13 |
+
+The two matrices have the same zero cells because TF-IDF only reweights the cells that BoW already fills.
+
+### Manual TF-IDF (tfidf_manual)
+Formulas: tf = count of term / total terms in the document; idf = ln(total documents / documents containing the term).
+
+Ticket index 0: "I was promised a refund but nothing has come back to my account, very disappointed!!!" Preprocessed tokens: promis, refund, come, account, disappoint. Term: refund.
+- count = 1, total terms = 5, so tf = 1 / 5 = 0.2000
+- documents = 900, documents containing "refund" = 129, so idf = ln(900 / 129) = 1.9426
+- tf-idf = 0.2000 x 1.9426 = **0.3885**
+- `tfidf_manual(corpus, 0, "refund")` returns 0.3885 (matches).
+
+Five highest-scoring terms of this ticket: come 0.7167, promis 0.5627, account 0.5225, disappoint 0.5079, refund 0.3885. "refund" ranks lowest of the five because 129 of 900 tickets contain it, so it is common across the corpus and gets a lower idf.
+
+## 3. Class balance
+| category | tickets |
+|:--|--:|
+| refund_status | 150 |
+| wrong_or_missing_item | 150 |
+| payment_failure | 150 |
+| late_delivery | 150 |
+| app_or_account | 150 |
+| food_quality | 150 |
