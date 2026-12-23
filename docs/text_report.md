@@ -77,3 +77,19 @@ Confusion matrix (rows = true, columns = predicted); every row sums to 30:
 | **wrong_or_missing_item** | 0 | 0 | 1 | 0 | 0 | 29 |
 
 9 of 180 test tickets were misclassified. In all 9, the ticket contained a second, distracting complaint from another category (see the error analysis).
+
+## 5. Error analysis (Classifier 1, TF-IDF + logistic regression)
+Nine of 180 test tickets were wrong. All nine contain a second, distracting complaint from a different category, added after "also". Five examples:
+
+| ticket (shortened) | true | predicted | likely cause |
+|:--|:--|:--|:--|
+| T0596: money has not returned, also they packed the wrong item and forgot the extra side | refund_status | wrong_or_missing_item | Second complaint with strong vocabulary (wrong, item, packed) outweighs the short refund clause. |
+| T0547: refund shows processed but not received, also transaction declined error but balance reduced | refund_status | payment_failure | Vocabulary overlap: money, balance and transaction words appear in both refund and payment tickets. |
+| T0177: MY COLD COFFEE WAS NOT IN THE PACKAGE, ALSO THE DELIVERY PARTNER IS TAKING FOREVER | wrong_or_missing_item | late_delivery | The distractor clause carries more late-delivery words (delivery, partner, tracker) than the true clause has missing-item words. |
+| T0744: FOUND A HAIR IN MY BUTTER NAAN, ALSO THE APP CRASHES EVERY TIME I OPEN THE CART | food_quality | app_or_account | Ambiguous ticket: it genuinely reports two problems, and the app-crash words dominate. |
+| T0836: kyc verification is stuck, also the delivery partner is taking forever | app_or_account | late_delivery | Second complaint is a full late-delivery sentence, so the bag-of-words sees both categories equally. |
+
+The other four errors (T0514, T0091, T0685, T0756) have the same cause. A bag-of-words model has no sense of which clause is the main complaint, so it cannot tell the real problem from the distraction.
+
+## 6. Classifier used for routing
+For now, routing in Parts E and F uses Classifier 1 (TF-IDF + logistic regression), saved as models/ticket_tfidf_v1.pkl and called through `classify_ticket(text)` in src/text.py. It returns (category, confidence); for "my order has not arrived and it is late" it returns late_delivery.

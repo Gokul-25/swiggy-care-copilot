@@ -29,3 +29,25 @@ def preprocess(s):
 
 def preprocess_str(s):
     return " ".join(preprocess(s))
+
+
+import sys
+
+import joblib
+
+sys.modules.setdefault("text", sys.modules[__name__])  # lets the saved model find preprocess()
+_TICKET_MODEL = None
+
+
+def classify_ticket(text):
+    """Return (category, confidence) using the TF-IDF + logistic regression model."""
+    global _TICKET_MODEL
+    if _TICKET_MODEL is None:
+        _TICKET_MODEL = joblib.load("models/ticket_tfidf_v1.pkl")
+    proba = _TICKET_MODEL.predict_proba([text])[0]
+    i = int(proba.argmax())
+    return str(_TICKET_MODEL.classes_[i]), float(proba[i])
+
+
+if __name__ == "__main__":
+    print(classify_ticket("my order has not arrived and it is late"))
