@@ -50,3 +50,30 @@ Five highest-scoring terms of this ticket: come 0.7167, promis 0.5627, account 0
 | late_delivery | 150 |
 | app_or_account | 150 |
 | food_quality | 150 |
+
+## 4. Classifier 1: TF-IDF + logistic regression
+Split: 80/20, random_state=42, stratified on category (720 train, 180 test, 30 per class in the test set). The TF-IDF vectoriser (using `preprocess` as its analyzer) is fitted on the training tickets only, inside a scikit-learn pipeline. Model saved to models/ticket_tfidf_v1.pkl.
+
+| category | precision | recall | F1 | support |
+|:--|--:|--:|--:|--:|
+| app_or_account | 0.9032 | 0.9333 | 0.9180 | 30 |
+| food_quality | 1.0000 | 0.9333 | 0.9655 | 30 |
+| late_delivery | 0.9355 | 0.9667 | 0.9508 | 30 |
+| payment_failure | 0.9375 | 1.0000 | 0.9677 | 30 |
+| refund_status | 1.0000 | 0.9000 | 0.9474 | 30 |
+| wrong_or_missing_item | 0.9355 | 0.9667 | 0.9508 | 30 |
+
+Accuracy 0.95, **macro-F1 0.95**.
+
+Confusion matrix (rows = true, columns = predicted); every row sums to 30:
+
+| | app_or_account | food_quality | late_delivery | payment_failure | refund_status | wrong_or_missing_item |
+|:--|--:|--:|--:|--:|--:|--:|
+| **app_or_account** | 28 | 0 | 1 | 1 | 0 | 0 |
+| **food_quality** | 1 | 28 | 0 | 0 | 0 | 1 |
+| **late_delivery** | 1 | 0 | 29 | 0 | 0 | 0 |
+| **payment_failure** | 0 | 0 | 0 | 30 | 0 | 0 |
+| **refund_status** | 1 | 0 | 0 | 1 | 27 | 1 |
+| **wrong_or_missing_item** | 0 | 0 | 1 | 0 | 0 | 29 |
+
+9 of 180 test tickets were misclassified. In all 9, the ticket contained a second, distracting complaint from another category (see the error analysis).
